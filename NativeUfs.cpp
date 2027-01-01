@@ -1161,7 +1161,7 @@ static void hostWaitCompletion (unsigned slot, uint32_t seen, uint64_t started)
     __atomic_fetch_add (&gWaitPauseTicks, mach_absolute_time () - now, __ATOMIC_RELAXED);
     return;
   }
-  if (preemptPending && gWaitMode == kUfsWaitSpin && now - started < gSpinTicks) __atomic_fetch_add (&gWaitYields, 1, __ATOMIC_RELAXED);
+  if (preemptPending && gWaitMode == kUfsWaitSpin && now - started < effSpin) __atomic_fetch_add (&gWaitYields, 1, __ATOMIC_RELAXED);
   __atomic_store_n (&gSlotDoneAt[slot], 0, __ATOMIC_RELAXED);
   assert_wait_timeout ((event_t) (uintptr_t) &gSlotGen[slot], THREAD_UNINT, 1000, NSEC_PER_USEC);
   if (hostCompletionCount (slot) != seen) {
@@ -1405,7 +1405,7 @@ static void hostEnableInterrupt (void)
   if (PE_parse_boot_argn ("native-ufs-wait", &mode, sizeof (mode)) && mode <= kUfsWaitSleep) gWaitMode = mode;
   if (PE_parse_boot_argn ("native-ufs-spin-us", &spinUs, sizeof (spinUs))) gSpinUs = spinUs;
   if (PE_parse_boot_argn ("native-ufs-spin-busy-slots", &spinBusySlots, sizeof (spinBusySlots))) {
-    gSpinBusySlots = spinBusySlots > kSlots ? kSlots : spinBusySlots;
+    __atomic_store_n (&gSpinBusySlots, spinBusySlots > kSlots ? kSlots : spinBusySlots, __ATOMIC_RELAXED);
   }
   if (armcpu_spi_attach (kUfsIrq, false, hostInterrupt, nullptr, nullptr, nullptr) != kIOReturnSuccess) return;
   hostWrite (0x24, 1);                      // UTRCE only
